@@ -23,6 +23,15 @@ export interface ReviewStats {
   reviewedPullRequests: number;        // distinct pull requests
 }
 export type Mood = 'cheerful' | 'calm' | 'frustrated';
+/** Conventional Commits type of a subject; 'fix' and 'feat' also from plain wording, the rest only from a prefix. */
+export type CommitType = 'feat' | 'fix' | 'refactor' | 'perf' | 'docs' | 'test' | 'chore' | 'other';
+export interface CommitSizeStats {
+  median: number;     // lines changed (added + deleted) in a typical commit
+  small: number;      // commits with at most 10 lines changed
+  large: number;      // commits with more than 500 lines changed
+  measured: number;   // commits with a known size above 0; the counts above refer to these
+  largest: number;    // lines changed in the largest measured commit
+}
 export interface WrappedStats {
   totalCommits: number;
   activeDays: number;
@@ -41,6 +50,16 @@ export interface WrappedStats {
   dailyCommits: number[];                                // one entry per day of the year, index 0 = January 1
   monthHistogram: number[];                              // length 12, 0 = January
   busiestDay: { date: string; commits: number } | null;  // YYYY-MM-DD, ties resolve to the earliest day
+  weekHourHistogram: number[];                           // length 168, index = weekday * 24 + hour, 0 = Sunday
+  /** Median minute of the day (0-1439) of the first and of the last commit on an active day; null below 5 active days. */
+  typicalDay: { start: number; end: number } | null;
+  activeWeeks: number;                                   // weeks of the year (Sunday to Saturday) with a commit
+  yearWeeks: number;                                     // weeks the year touches, 53 or 54
+  commitTypes: Record<CommitType, number>;
+  commitSize: CommitSizeStats | null;                    // null when no commit has a known size
+  /** Lines changed per language, largest first, max 5. Empty without file lists (GitHub). */
+  languages: { name: string; lines: number }[];
+  languageLines: number;                                 // lines changed in all files with a file list, known language or not
   topFile: { path: string; changes: number } | null;
   fixCount: number;
   featCount: number;
@@ -58,8 +77,8 @@ export type ArchetypeId =
   | 'ai-whisperer' | 'firefighter' | 'night-owl' | 'weekend-warrior'
   | 'streaker' | 'friday-deployer' | 'steady-builder';
 export type CardId =
-  | 'intro' | 'calendar' | 'repos' | 'hour' | 'streak' | 'file' | 'fixes' | 'words'
-  | 'friday' | 'lines' | 'prs' | 'reviews' | 'ai' | 'summary';
+  | 'intro' | 'calendar' | 'repos' | 'hour' | 'rhythm' | 'streak' | 'file' | 'languages' | 'types'
+  | 'words' | 'friday' | 'lines' | 'prs' | 'reviews' | 'ai' | 'summary';
 export type DataSource = 'github' | 'local';
 export type CommentarySource = 'ollama' | 'claude' | 'codex' | 'rules';
 export interface Commentary {

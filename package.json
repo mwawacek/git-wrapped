@@ -1,6 +1,6 @@
 {
   "name": "@mwawa/git-wrapped",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A Spotify Wrapped for your Git year: your commits, pull requests and reviews as an animated story in the browser",
   "keywords": [
     "git",

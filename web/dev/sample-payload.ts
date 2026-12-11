@@ -50,6 +50,15 @@ dailyCommits.forEach((value, day) => {
   monthHistogram[new Date(Date.UTC(YEAR, 0, 1) + day * DAY_MS).getUTCMonth()]! += value;
 });
 
+const hourHistogram = [12, 6, 3, 1, 0, 0, 0, 2, 18, 64, 98, 120, 71, 88, 132, 141, 119, 97, 60, 48, 66, 92, 118, 125];
+const weekdayHistogram = [103, 263, 240, 314, 269, 219, 74];
+/** Spreads the commits over weekday and hour in proportion to both histograms. */
+const weekHourHistogram = weekdayHistogram.flatMap((dayCount) =>
+  hourHistogram.map((hourCount) => Math.round((dayCount * hourCount) / 1482)),
+);
+const yearOffset = new Date(Date.UTC(YEAR, 0, 1)).getUTCDay();
+const activeWeeks = new Set(dailyCommits.flatMap((value, day) => (value > 0 ? [Math.floor((yearOffset + day) / 7)] : []))).size;
+
 /** Served at /api/wrapped by the Vite dev server only (`npm run dev:web`). */
 export const samplePayload: WrappedPayload = {
   source: 'github',
@@ -64,9 +73,9 @@ export const samplePayload: WrappedPayload = {
       { name: 'dotfiles', commits: 240 },
       { name: 'garden-sensors', commits: 188 },
     ],
-    hourHistogram: [12, 6, 3, 1, 0, 0, 0, 2, 18, 64, 98, 120, 71, 88, 132, 141, 119, 97, 60, 48, 66, 92, 118, 125],
+    hourHistogram,
     peakHour: 15,
-    weekdayHistogram: [103, 263, 240, 314, 269, 219, 74],
+    weekdayHistogram,
     peakWeekday: 3,
     lateNightCommits: 22,
     fridayEveningCommits: 37,
@@ -76,6 +85,15 @@ export const samplePayload: WrappedPayload = {
     dailyCommits,
     monthHistogram,
     busiestDay: { date: '2026-03-15', commits: 31 },
+    weekHourHistogram,
+    typicalDay: { start: 580, end: 1100 },
+    activeWeeks,
+    yearWeeks: Math.ceil((yearOffset + 365) / 7),
+    commitTypes: { feat: 377, fix: 402, refactor: 121, perf: 18, docs: 64, test: 77, chore: 140, other: 283 },
+    commitSize: { median: 38, small: 402, large: 61, measured: 1470, largest: 1980 },
+    // GitHub has no file lists, so no languages.
+    languages: [],
+    languageLines: 0,
     topFile: { path: 'src/billing/tax-rules.ts', changes: 143 },
     fixCount: 402,
     featCount: 377,
@@ -103,7 +121,8 @@ export const samplePayload: WrappedPayload = {
       repos: 'You spread your effort over 9 repos.',
       hour: 'Your favourite commit hour was 3 PM.',
       streak: 'A 26-day streak. Weekends were optional.',
-      fixes: 'More fixing than building, but only just.',
+      rhythm: 'Office hours, mostly. Mostly.',
+      types: 'More fixing than building, but only just.',
       friday: 'Read-only Fridays are a suggestion, apparently.',
       lines: 'You deleted almost half of what you wrote.',
       prs: 'Most of your pull requests were merged before lunch.',

@@ -1,4 +1,4 @@
-import type { Mood } from '../shared/types.js';
+import type { CommitType, Mood } from '../shared/types.js';
 
 const CONVENTIONAL_PREFIX = /^([a-z]+)(?:\([^)]*\))?!?:\s*/i;
 const FIX_WORD = /(?<![\p{L}\p{N}])(?!fixtures?(?![\p{L}\p{N}]))(?:fix|bug|hotfix)/iu;
@@ -42,6 +42,35 @@ export function classifyMessage(subject: string): 'fix' | 'feat' | 'other' {
   if (FIX_WORD.test(subject)) return 'fix';
   if (FEAT_START.test(subject)) return 'feat';
   return 'other';
+}
+
+const PREFIX_TYPES: Record<string, CommitType> = {
+  feat: 'feat',
+  fix: 'fix',
+  hotfix: 'fix',
+  refactor: 'refactor',
+  perf: 'perf',
+  docs: 'docs',
+  doc: 'docs',
+  test: 'test',
+  tests: 'test',
+  chore: 'chore',
+  build: 'chore',
+  ci: 'chore',
+  style: 'chore',
+  deps: 'chore',
+  release: 'chore',
+};
+
+/**
+ * Conventional Commits type of a subject. Fixes and features are also recognised from plain
+ * wording, like classifyMessage; every other type needs its prefix.
+ */
+export function commitType(subject: string): CommitType {
+  const prefix = CONVENTIONAL_PREFIX.exec(subject);
+  if (prefix) return PREFIX_TYPES[prefix[1]!.toLowerCase()] ?? 'other';
+  const kind = classifyMessage(subject);
+  return kind === 'other' ? 'other' : kind;
 }
 
 /** Detects AI co-author trailers and "Generated with ..." lines in a commit body. */

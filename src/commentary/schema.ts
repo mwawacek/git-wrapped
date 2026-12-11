@@ -4,8 +4,8 @@ import { ARCHETYPE_TITLES } from './rules.js';
 const ARCHETYPES = Object.keys(ARCHETYPE_TITLES) as ArchetypeId[];
 /** Cards that take a commentary line. The summary card shows the roast instead. */
 const CARD_IDS: CardId[] = [
-  'intro', 'calendar', 'repos', 'hour', 'streak', 'file', 'fixes', 'words',
-  'friday', 'lines', 'prs', 'reviews', 'ai',
+  'intro', 'calendar', 'repos', 'hour', 'rhythm', 'streak', 'file', 'languages', 'types',
+  'words', 'friday', 'lines', 'prs', 'reviews', 'ai',
 ];
 
 const MAX_ROAST = 400;

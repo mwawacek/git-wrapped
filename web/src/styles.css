@@ -277,6 +277,33 @@ body {
   }
 }
 
+/* Week heatmap: weekdays by hours of the day. */
+.week {
+  display: grid;
+  gap: 0.6cqw;
+}
+
+.week-row {
+  display: grid;
+  grid-template-columns: 7cqw repeat(24, minmax(0, 1fr));
+  gap: 0.5cqw;
+  align-items: center;
+}
+
+.week-label,
+.week-ticks span {
+  font-family: var(--font-display);
+  font-size: max(10px, 2.9cqw);
+  font-weight: 700;
+  font-stretch: condensed;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.week-ticks {
+  padding-top: 0.8cqw;
+}
+
 /* Split bar: one bar per card, parts fading from full ink to a hint of it. */
 .split {
   display: grid;
@@ -658,6 +685,7 @@ body {
 
 .export-stage .calendar,
 .export-stage .months,
+.export-stage .week,
 .export-stage .split,
 .export-stage .tiles {
   flex-shrink: 0;

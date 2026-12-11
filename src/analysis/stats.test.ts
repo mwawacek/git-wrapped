@@ -250,6 +250,72 @@ describe('computeStats', () => {
     expect(compute([day('03-01'), day('03-02')]).longestBreak).toBeNull();
   });
 
+  it('counts commits per weekday and hour', () => {
+    const s = compute([commit('2026-03-02T09:15:00+01:00'), commit('2026-03-02T09:45:00+01:00'), commit('2026-03-08T23:00:00+01:00')]);
+    expect(s.weekHourHistogram).toHaveLength(168);
+    expect(s.weekHourHistogram[1 * 24 + 9]).toBe(2); // Monday 9 AM
+    expect(s.weekHourHistogram[0 * 24 + 23]).toBe(1); // Sunday 11 PM
+  });
+
+  it('finds the typical first and last commit of a day from 5 active days on', () => {
+    const days = ['03-02', '03-03', '03-04', '03-05'];
+    const four = days.flatMap((d) => [day(d, '09:00:00'), day(d, '17:30:00')]);
+    expect(compute(four).typicalDay).toBeNull();
+    const five = [...four, day('03-06', '10:00:00'), day('03-06', '19:00:00'), day('03-06', '12:00:00')];
+    expect(compute(five).typicalDay).toEqual({ start: 9 * 60, end: 17 * 60 + 30 });
+  });
+
+  it('counts active weeks from Sunday to Saturday', () => {
+    // 2026-01-01 is a Thursday, so January 3 (Saturday) and 4 (Sunday) fall in different weeks.
+    const s = compute([day('01-01'), day('01-03'), day('01-04'), day('12-31')]);
+    expect(s.activeWeeks).toBe(3);
+    expect(s.yearWeeks).toBe(53);
+  });
+
+  it('counts commit types, keeping fixes and features in line with fixCount and featCount', () => {
+    const s = compute([
+      { ...day('03-01'), subject: 'feat: a' },
+      { ...day('03-01'), subject: 'Fix crash' },
+      { ...day('03-01'), subject: 'refactor(core): b' },
+      { ...day('03-01'), subject: 'ci: c' },
+      { ...day('03-01'), subject: 'Update readme' },
+    ]);
+    expect(s.commitTypes).toEqual({ feat: 1, fix: 1, refactor: 1, perf: 0, docs: 0, test: 0, chore: 1, other: 1 });
+    expect(s.fixCount).toBe(s.commitTypes.fix);
+    expect(s.featCount).toBe(s.commitTypes.feat);
+  });
+
+  it('measures commit sizes from counted files and line totals, skipping commits of unknown size', () => {
+    const s = compute([
+      { ...day('03-01'), files: [{ path: 'a.ts', added: 3, deleted: 2 }, { path: 'yarn.lock', added: 900, deleted: 0 }] },
+      { ...day('03-02'), lineTotals: { added: 600, deleted: 10 } },
+      { ...day('03-03'), files: [{ path: 'b.ts', added: 20, deleted: 0 }] },
+      day('03-04'),
+    ]);
+    expect(s.commitSize).toEqual({ median: 20, small: 1, large: 1, measured: 3, largest: 610 });
+    expect(compute([day('03-01')]).commitSize).toBeNull();
+  });
+
+  it('sums changed lines per language and leaves GitHub commits without file lists out', () => {
+    const s = compute([
+      { ...day('03-01'), files: [{ path: 'src/a.ts', added: 30, deleted: 10 }, { path: 'web/b.css', added: 5, deleted: 5 }] },
+      { ...day('03-02'), files: [{ path: 'README.md', added: 4, deleted: 0 }, { path: 'notes.weird', added: 6, deleted: 0 }] },
+      { ...day('03-03'), lineTotals: { added: 1000, deleted: 0 } },
+    ]);
+    expect(s.languages).toEqual([
+      { name: 'TypeScript', lines: 40 },
+      { name: 'CSS', lines: 10 },
+      { name: 'Markdown', lines: 4 },
+    ]);
+    expect(s.languageLines).toBe(60);
+  });
+
+  it('keeps at most 5 languages', () => {
+    const files = ['a.ts', 'b.py', 'c.go', 'd.rs', 'e.rb', 'f.java'].map((path, i) => ({ path, added: 10 - i, deleted: 0 }));
+    expect(compute([{ ...day('03-01'), files }]).languages.map((l) => l.name))
+      .toEqual(['TypeScript', 'Python', 'Go', 'Rust', 'Ruby']);
+  });
+
   it('returns zeros for empty input', () => {
     expect(compute([])).toEqual({
       totalCommits: 0,
@@ -268,6 +334,14 @@ describe('computeStats', () => {
       dailyCommits: new Array(365).fill(0),
       monthHistogram: new Array(12).fill(0),
       busiestDay: null,
+      weekHourHistogram: new Array(168).fill(0),
+      typicalDay: null,
+      activeWeeks: 0,
+      yearWeeks: 53,
+      commitTypes: { feat: 0, fix: 0, refactor: 0, perf: 0, docs: 0, test: 0, chore: 0, other: 0 },
+      commitSize: null,
+      languages: [],
+      languageLines: 0,
       topFile: null,
       fixCount: 0,
       featCount: 0,

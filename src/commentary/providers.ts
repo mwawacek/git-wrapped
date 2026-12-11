@@ -26,7 +26,7 @@ const CLI_TIMEOUT_MS = 60_000;
 const INSTRUCTIONS = [
   'You write the commentary for a "Git Wrapped" year-in-review of a developer, based on the statistics below.',
   'Pick the archetype that fits best. Write a teasing, funny but never insulting roast of 1-3 sentences (max 400 characters),',
-  'and one short line (max 160 characters) per card: intro, calendar, repos, hour, streak, file, fixes, words, friday, lines, prs, reviews, ai.',
+  'and one short line (max 160 characters) per card: intro, calendar, repos, hour, rhythm, streak, file, languages, types, words, friday, lines, prs, reviews, ai.',
   'Write an empty string for a card whose data is missing.',
   'Write in English. Use only the data given. Answer with JSON only, matching the provided schema.',
 ].join(' ');
