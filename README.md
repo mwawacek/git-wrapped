@@ -7,16 +7,23 @@ A Spotify Wrapped for your Git year. It reads your commits, pull requests and re
 ## Quick start
 
 ```sh
-npx git-wrapped
+npx @mwawa/git-wrapped
 ```
 
 Without a path, the CLI reads your activity on GitHub through the GitHub CLI and opens the story at a local address.
 
 ```sh
-npx git-wrapped ~/code
+npx @mwawa/git-wrapped ~/code
 ```
 
 With one or more paths, it finds the local repositories under those folders and reads your commits from them.
+
+To install it once and run it as `git-wrapped`:
+
+```sh
+npm install -g @mwawa/git-wrapped
+git-wrapped
+```
 
 ## Requirements
 

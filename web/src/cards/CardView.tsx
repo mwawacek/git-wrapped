@@ -387,7 +387,7 @@ export const CardView = forwardRef<HTMLElement, CardViewProps>(function CardView
         {exporting ? (
           <>
             <span>git-wrapped</span>
-            <span className="card-footer-command">npx git-wrapped</span>
+            <span className="card-footer-command">npx @mwawa/git-wrapped</span>
           </>
         ) : (
           <span>git-wrapped {year}</span>
