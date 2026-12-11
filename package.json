@@ -1,0 +1,57 @@
+{
+  "name": "git-wrapped",
+  "version": "0.1.0",
+  "description": "A Spotify Wrapped for your Git year: your commits, pull requests and reviews as an animated story in the browser",
+  "keywords": [
+    "git",
+    "wrapped",
+    "year-in-review",
+    "commits",
+    "cli",
+    "statistics"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mwawacek/git-wrapped.git"
+  },
+  "homepage": "https://github.com/mwawacek/git-wrapped#readme",
+  "bugs": {
+    "url": "https://github.com/mwawacek/git-wrapped/issues"
+  },
+  "type": "module",
+  "bin": {
+    "git-wrapped": "dist/cli/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "vite build --config web/vite.config.ts && tsup",
+    "prepack": "npm run build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
+    "dev:web": "vite --config web/vite.config.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "html-to-image": "^1.11.13",
+    "motion": "^15.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsup": "^9.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "author": {
+    "name": "mwawacek",
+    "url": "https://github.com/mwawacek"
+  }
+}

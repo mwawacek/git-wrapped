@@ -1,0 +1,699 @@
+/* System font stacks only: nothing is loaded from the network. */
+:root {
+  --font-display: 'Avenir Next Condensed', 'HelveticaNeue-CondensedBlack', 'Helvetica Neue', 'Roboto Condensed',
+    'Arial Narrow', 'Liberation Sans Narrow', sans-serif;
+  --font-text: 'Iowan Old Style', 'Charter', 'Bitstream Charter', 'Palatino Linotype', Palatino, Georgia, serif;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  --page-tint: #2f2bd8;
+  background: color-mix(in srgb, var(--page-tint) 22%, #06060a);
+  transition: background-color 0.6s var(--ease-out);
+  color: #fff;
+  font-family: var(--font-text);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Loading and error ---------- */
+
+.notice {
+  display: grid;
+  place-content: center;
+  gap: 1rem;
+  height: 100%;
+  padding: 2rem;
+  background: #2f2bd8;
+  color: #fff0a6;
+  text-align: left;
+}
+
+.notice-title {
+  margin: 0;
+  max-width: 14ch;
+  font: 800 clamp(2.5rem, 9vw, 4.5rem) / 0.95 var(--font-display);
+  font-stretch: condensed;
+  letter-spacing: -0.02em;
+}
+
+.notice-text {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 1.25rem;
+  line-height: 1.45;
+}
+
+/* ---------- Story stage ---------- */
+
+.story {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 24px;
+}
+
+.stage {
+  position: relative;
+  height: min(100%, 960px);
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: 20px;
+  container-type: size;
+  background: var(--card-bg);
+  box-shadow: 0 30px 80px -30px color-mix(in srgb, var(--card-bg) 60%, transparent);
+}
+
+@media (max-width: 560px), (max-aspect-ratio: 10 / 16) {
+  .story {
+    padding: 0;
+  }
+
+  .stage {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/* ---------- Card ---------- */
+
+.card {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 18cqw 8cqw 7cqw;
+  background: var(--card-bg);
+  color: var(--card-fg);
+}
+
+.card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 5cqw;
+  min-height: 0;
+}
+
+.headline {
+  flex-shrink: 0;
+  margin: 0 0 1cqw;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: condensed;
+  line-height: 0.86;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums lining-nums;
+  overflow-wrap: anywhere;
+  /* Room for descenders inside the clipping box. */
+  padding-bottom: 0.06em;
+}
+
+.headline-inner {
+  display: block;
+}
+
+.caption {
+  margin: 0;
+  max-width: 30ch;
+  font-size: max(16px, 6cqw);
+  line-height: 1.28;
+  text-wrap: pretty;
+}
+
+.line {
+  margin: 0;
+  max-width: 32ch;
+  padding-top: 4cqw;
+  border-top: 2px solid currentColor;
+  font-size: max(14px, 4.4cqw);
+  font-style: italic;
+  line-height: 1.38;
+  text-wrap: pretty;
+}
+
+.revealed {
+  text-decoration: underline;
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.12em;
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  min-height: 11cqw;
+  margin-top: 6cqw;
+  font-family: var(--font-display);
+  font-size: max(13px, 4cqw);
+  font-weight: 700;
+  font-stretch: condensed;
+  letter-spacing: 0.01em;
+}
+
+/* Hour card: the day as a single strip of bars, peak in full ink. */
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.9cqw;
+  height: 22cqw;
+}
+
+.bar {
+  flex: 1;
+  border-radius: 1cqw 1cqw 0 0;
+  background: var(--card-fg);
+  opacity: 0.38;
+}
+
+.bar-peak {
+  opacity: 1;
+}
+
+/* Calendar strip (summary): the year as weeks of days, heat in the card's ink. */
+.calendar {
+  --gap: 0.45cqw;
+  display: grid;
+  grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
+  grid-template-rows: repeat(7, auto);
+  gap: var(--gap);
+}
+
+/* Calendar card: twelve month blocks, four per row. */
+.months {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3cqw 3.4cqw;
+}
+
+.month {
+  display: grid;
+  gap: 1cqw;
+}
+
+.month-label {
+  font-family: var(--font-display);
+  font-size: max(11px, 3.4cqw);
+  font-weight: 700;
+  font-stretch: condensed;
+  line-height: 1;
+}
+
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.5cqw;
+}
+
+.day {
+  aspect-ratio: 1;
+  border-radius: 0.4cqw;
+  background: var(--card-fg);
+  opacity: 0.12;
+  animation: day-in 0.5s var(--ease-out) both;
+  animation-delay: calc(0.35s + var(--week) * 14ms);
+}
+
+.month .day {
+  animation-delay: calc(0.35s + var(--week) * 45ms);
+}
+
+.day.l1 { opacity: 0.34; }
+.day.l2 { opacity: 0.56; }
+.day.l3 { opacity: 0.78; }
+.day.l4 { opacity: 1; }
+
+.day-peak {
+  outline: 0.4cqw solid var(--card-fg);
+  outline-offset: 0.3cqw;
+}
+
+@keyframes day-in {
+  from {
+    transform: scale(0);
+  }
+}
+
+/* Split bar: one bar per card, parts fading from full ink to a hint of it. */
+.split {
+  display: grid;
+  gap: 2.4cqw;
+}
+
+.split-bar {
+  display: flex;
+  gap: 0.8cqw;
+  height: 7cqw;
+}
+
+.split-part {
+  flex-basis: 0;
+  min-width: 1.2cqw;
+  border-radius: 1cqw;
+  background: var(--card-fg);
+}
+
+.split-0 { opacity: 1; }
+.split-1 { opacity: 0.55; }
+.split-2 { opacity: 0.32; }
+.split-3 { opacity: 0.18; }
+
+.split-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2cqw 4cqw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-display);
+  font-size: max(12px, 3.8cqw);
+  font-weight: 600;
+  font-stretch: condensed;
+}
+
+.split-legend li {
+  display: flex;
+  align-items: center;
+  gap: 1.4cqw;
+}
+
+.split-legend strong {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.split-swatch {
+  width: 2.6cqw;
+  height: 2.6cqw;
+  border-radius: 0.6cqw;
+  background: var(--card-fg);
+}
+
+/* ---------- Summary card: the shareable scorecard ---------- */
+
+/* The share button sits at the bottom here, so the summary may start higher. */
+.card:has(.summary-body) {
+  padding-top: 13cqw;
+}
+
+.summary-body {
+  gap: 3cqw;
+}
+
+.calendar-body {
+  gap: 4cqw;
+}
+
+.kicker {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: max(13px, 4.2cqw);
+  font-weight: 800;
+  font-stretch: condensed;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.summary-body .headline {
+  margin-bottom: 0;
+}
+
+.summary-reason {
+  margin: 0;
+  font-size: max(15px, 4.6cqw);
+  font-style: italic;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+
+.summary-traits {
+  align-self: flex-start;
+  margin: 0;
+  padding: 1cqw 2.6cqw;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: max(12px, 3.6cqw);
+  font-weight: 700;
+  font-stretch: condensed;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  border-top: 2px solid currentColor;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.6cqw;
+  padding: 2cqw 0 1.8cqw;
+  border-bottom: 2px solid currentColor;
+}
+
+.tile:nth-child(3n + 2),
+.tile:nth-child(3n + 3) {
+  padding-left: 3cqw;
+  border-left: 2px solid currentColor;
+}
+
+.tile dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 8cqw;
+  font-weight: 800;
+  font-stretch: condensed;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.tile dt {
+  font-family: var(--font-display);
+  font-size: max(11px, 3.4cqw);
+  font-weight: 600;
+  font-stretch: condensed;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.summary-roast {
+  max-width: 36ch;
+  font-size: max(14px, 4.3cqw);
+  line-height: 1.3;
+}
+
+/* Model-written roasts can run to 400 characters. */
+.summary-roast-long {
+  max-width: 44ch;
+  font-size: max(13px, 3.6cqw);
+}
+
+/* ---------- Controls on top of the card ---------- */
+
+.progress {
+  position: absolute;
+  top: 4cqw;
+  left: 5cqw;
+  right: 5cqw;
+  z-index: 3;
+  display: flex;
+  gap: 1.2cqw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.segment {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--card-fg) 28%, transparent);
+  overflow: hidden;
+}
+
+.segment.done,
+.segment.current {
+  background: var(--card-fg);
+}
+
+.tap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 50%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tap:disabled {
+  cursor: default;
+}
+
+.tap-prev {
+  left: 0;
+}
+
+.tap-next {
+  right: 0;
+}
+
+.tap:focus-visible {
+  outline: 3px solid var(--card-fg);
+  outline-offset: -10px;
+  border-radius: 16px;
+}
+
+.names-toggle {
+  position: absolute;
+  right: 6cqw;
+  bottom: 6cqw;
+  z-index: 3;
+  min-height: 44px;
+  padding: 0 1.1em;
+  border: 2px solid var(--card-fg);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--card-fg);
+  font-family: var(--font-display);
+  font-size: max(14px, 4cqw);
+  font-weight: 700;
+  font-stretch: condensed;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+/* On the summary card the share button takes the bottom corner; the top one is free there. */
+.names-toggle-top {
+  top: 9cqw;
+  bottom: auto;
+}
+
+.names-toggle[aria-pressed='true'] {
+  background: var(--card-fg);
+  color: var(--card-bg);
+}
+
+.names-toggle:focus-visible {
+  outline: 3px solid var(--card-fg);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body,
+  .names-toggle {
+    transition: none;
+  }
+
+  .day {
+    animation: none;
+  }
+}
+
+/* The headline is already the loudest thing on the card. */
+.headline .revealed {
+  text-decoration: none;
+}
+
+/* ---------- PNG export ---------- */
+
+/* Off-screen copy of a card; the inner stage is what gets rendered to the image. */
+.export-host {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  pointer-events: none;
+}
+
+.export-stage {
+  position: relative;
+  width: 1080px;
+  height: 1350px;
+  overflow: hidden;
+  container-type: size;
+  background: var(--card-bg);
+}
+
+.card-footer-command {
+  margin-left: auto;
+}
+
+.export-button {
+  position: absolute;
+  top: 9cqw;
+  right: 6cqw;
+  z-index: 3;
+  min-height: 36px;
+  padding: 0 0.9em;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card-fg) 14%, transparent);
+  color: var(--card-fg);
+  font-family: var(--font-display);
+  font-size: max(12px, 3.4cqw);
+  font-weight: 700;
+  font-stretch: condensed;
+  cursor: pointer;
+}
+
+.export-button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+/* Summary card: the one thing to do here. */
+.export-button-primary {
+  top: auto;
+  bottom: 6cqw;
+  min-height: 52px;
+  padding: 0 1.4em;
+  background: var(--card-fg);
+  color: var(--card-bg);
+  font-size: max(16px, 5cqw);
+}
+
+.export-button:focus-visible {
+  outline: 3px solid var(--card-fg);
+  outline-offset: 3px;
+}
+
+.export-error {
+  position: absolute;
+  top: 20cqw;
+  right: 6cqw;
+  z-index: 3;
+  max-width: 60cqw;
+  margin: 0;
+  text-align: right;
+  font-size: max(13px, 3.6cqw);
+  line-height: 1.3;
+  color: var(--card-fg);
+}
+
+/* The export is 4:5 (shorter than the 9:16 stage): tighter paddings, wider text, nothing may shrink. */
+.export-stage .card {
+  padding-top: 11cqw;
+}
+
+.export-stage .card-body {
+  gap: 4cqw;
+}
+
+.export-stage .headline,
+.export-stage .bars {
+  flex-shrink: 0;
+}
+
+.export-stage .caption {
+  max-width: 38ch;
+  font-size: 5cqw;
+}
+
+.export-stage .line {
+  max-width: 44ch;
+  padding-top: 3cqw;
+  font-size: 3.8cqw;
+}
+
+.export-stage .card-footer {
+  margin-top: 3cqw;
+  font-size: 4cqw;
+}
+
+.export-stage .day {
+  animation: none;
+}
+
+.export-stage .calendar,
+.export-stage .months,
+.export-stage .split,
+.export-stage .tiles {
+  flex-shrink: 0;
+}
+
+/* Summary export: the scorecard is the point, so it gets the room; the roast stays short. */
+.export-stage .summary-body {
+  gap: 2.6cqw;
+}
+
+.export-stage .summary-reason {
+  font-size: 4cqw;
+}
+
+.export-stage .tile {
+  padding: 1.6cqw 0 1.4cqw;
+}
+
+.export-stage .tile:nth-child(3n + 2),
+.export-stage .tile:nth-child(3n + 3) {
+  padding-left: 3cqw;
+}
+
+.export-stage .tile dd {
+  font-size: 7cqw;
+}
+
+.export-stage .card:has(.summary-body) {
+  padding-top: 8cqw;
+}
+
+/* The export is wide enough for all twelve months in two rows. */
+.export-stage .months {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2.4cqw 2.6cqw;
+}
+
+.export-stage .summary-roast,
+.export-stage .summary-roast-long {
+  max-width: 52ch;
+  font-size: 3.4cqw;
+}
+
+.export-stage .calendar {
+  --gap: 0.35cqw;
+}
+
+/* Hour card export: "10 AM" stays on one line so the bars still fit. */
+.export-stage .headline[data-single-line] {
+  font-size: 30cqw !important;
+  white-space: nowrap;
+}
