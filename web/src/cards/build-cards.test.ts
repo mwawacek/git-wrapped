@@ -24,6 +24,14 @@ function makeStats(overrides: Partial<WrappedStats> = {}): WrappedStats {
     dailyCommits: Array.from({ length: 365 }, (_, i) => i % 3),
     monthHistogram: [10, 20, 30, 5, 5, 5, 5, 5, 5, 10, 10, 10],
     busiestDay: { date: '2026-03-12', commits: 9 },
+    weekHourHistogram: Array.from({ length: 168 }, (_, i) => i % 24),
+    typicalDay: { start: 580, end: 1100 },
+    activeWeeks: 40,
+    yearWeeks: 53,
+    commitTypes: { feat: 20, fix: 30, refactor: 12, perf: 2, docs: 5, test: 4, chore: 9, other: 38 },
+    commitSize: { median: 42, small: 30, large: 6, measured: 110, largest: 1800 },
+    languages: [{ name: 'TypeScript', lines: 4200 }, { name: 'CSS', lines: 900 }, { name: 'Markdown', lines: 400 }],
+    languageLines: 6000,
     topFile: { path: 'src/billing/secret.ts', changes: 321 },
     fixCount: 30,
     featCount: 20,
@@ -65,7 +73,8 @@ const ids = (cards: CardModel[]) => cards.map((c) => c.id);
 describe('buildCards', () => {
   it('returns all cards in story order when every stat is present', () => {
     expect(ids(buildCards(makePayload()))).toEqual([
-      'intro', 'calendar', 'repos', 'hour', 'streak', 'file', 'fixes', 'words', 'friday', 'lines', 'ai', 'summary',
+      'intro', 'calendar', 'repos', 'hour', 'rhythm', 'streak', 'file', 'languages', 'types', 'words', 'friday', 'lines',
+      'ai', 'summary',
     ]);
   });
 
@@ -75,7 +84,8 @@ describe('buildCards', () => {
       reviews: { total: 3, approvals: 2, changesRequested: 1, reviewedPullRequests: 3 },
     }));
     expect(ids(cards)).toEqual([
-      'intro', 'calendar', 'repos', 'hour', 'streak', 'file', 'fixes', 'words', 'friday', 'lines', 'prs', 'reviews', 'ai', 'summary',
+      'intro', 'calendar', 'repos', 'hour', 'rhythm', 'streak', 'file', 'languages', 'types', 'words', 'friday', 'lines',
+      'prs', 'reviews', 'ai', 'summary',
     ]);
   });
 
@@ -89,6 +99,9 @@ describe('buildCards', () => {
       fridayEveningCommits: 0,
       aiCommits: 0,
       busiestDay: null,
+      typicalDay: null,
+      languages: [],
+      commitTypes: { feat: 0, fix: 0, refactor: 0, perf: 0, docs: 0, test: 0, chore: 0, other: 1234 },
     }));
     expect(ids(cards)).toEqual(['intro', 'repos', 'hour', 'lines', 'summary']);
   });
@@ -168,18 +181,66 @@ describe('buildCards', () => {
     expect(text).not.toContain('refactoring');
   });
 
-  it('shows fixes against features, without a share of all work', () => {
-    const fixes = card(buildCards(makePayload()), 'fixes');
-    expect(fixes.headline).toBe('30 fixes');
-    expect(fixes.caption).toContain('20 features');
-    expect(fixes.caption).not.toContain('%');
-    expect(fixes.caption).not.toContain('work');
+  it('leads the types card with the most common commit type', () => {
+    const types = card(buildCards(makePayload()), 'types');
+    expect(types.headline).toBe('30 fixes');
+    expect(types.caption).toBe(
+      'Your most common kind of commit, ahead of 20 features and 12 refactors. 3% of your commits named no type.',
+    );
+    expect(types.visual).toEqual({
+      kind: 'split',
+      parts: [
+        { label: 'Fixes', value: 30 },
+        { label: 'Features', value: 20 },
+        { label: 'Refactors', value: 12 },
+        { label: 'Other types', value: 20 },
+      ],
+    });
   });
 
-  it('uses the singular for one fix and one feature', () => {
-    const fixes = card(buildCards(makePayload({ fixCount: 1, featCount: 1, fixRatio: 0.5 })), 'fixes');
-    expect(fixes.headline).toBe('1 fix');
-    expect(fixes.caption).toContain('1 feature.');
+  it('uses the singular on the types card and leaves out what is missing', () => {
+    const types = card(buildCards(makePayload({
+      commitTypes: { feat: 0, fix: 0, refactor: 0, perf: 0, docs: 1, test: 0, chore: 0, other: 0 },
+    })), 'types');
+    expect(types.headline).toBe('1 docs change');
+    expect(types.caption).toBe('Your most common kind of commit.');
+    expect(types.visual).toEqual({ kind: 'split', parts: [{ label: 'Docs', value: 1 }] });
+  });
+
+  it('shows the typical day and the active weeks on the rhythm card', () => {
+    const rhythm = card(buildCards(makePayload()), 'rhythm');
+    expect(rhythm.headline).toBe('9:40 AM to 6:20 PM');
+    expect(rhythm.caption).toBe(
+      'Your typical day, from the first commit to the last. You committed in 40 of the 53 weeks of the year.',
+    );
+    expect(rhythm.visual).toEqual({ kind: 'week', values: makeStats().weekHourHistogram });
+  });
+
+  it('names the main languages with their share of changed lines', () => {
+    const languages = card(buildCards(makePayload()), 'languages');
+    expect(languages.headline).toBe('TypeScript');
+    expect(languages.caption).toBe('Your main language, with 70% of the lines you changed. Then CSS (15%) and Markdown (7%).');
+    expect(languages.visual).toEqual({
+      kind: 'split',
+      parts: [
+        { label: 'TypeScript', value: 4200 },
+        { label: 'CSS', value: 900 },
+        { label: 'Markdown', value: 400 },
+        { label: 'Other', value: 500 },
+      ],
+    });
+    expect(languages.sensitive).toBeUndefined();
+  });
+
+  it('has no languages card without file lists', () => {
+    expect(ids(buildCards(makePayload({ languages: [], languageLines: 0 })))).not.toContain('languages');
+  });
+
+  it('adds the typical and the largest commit to the lines card', () => {
+    expect(card(buildCards(makePayload()), 'lines').caption)
+      .toBe('Lines added, and 2,000 deleted. Net +48,000. A typical commit changed 42 lines, the largest 1,800.');
+    expect(card(buildCards(makePayload({ commitSize: null })), 'lines').caption)
+      .toBe('Lines added, and 2,000 deleted. Net +48,000.');
   });
 
   it('shows Friday-evening commits', () => {
@@ -215,10 +276,12 @@ describe('buildCards', () => {
       { value: '1,234', label: 'commits' },
       { value: '140', label: 'active days' },
       { value: '8', label: 'day streak' },
-      { value: '11 PM', label: 'peak hour' },
-      { value: '5', label: 'repos' },
+      { value: '40/53', label: 'weeks active' },
+      { value: '9:40 AM', label: 'usual start' },
       { value: '+50,000', label: 'lines added' },
     ]);
+    const noDay = card(buildCards(makePayload({ typicalDay: null })), 'summary').summary;
+    expect(noDay?.tiles[4]).toEqual({ value: '11 PM', label: 'peak hour' });
     expect(summary?.days).toEqual(makeStats().dailyCommits);
     expect(summary?.year).toBe(2026);
   });
@@ -290,7 +353,7 @@ describe('buildCards', () => {
     expect(solo.visual).toBeUndefined();
   });
 
-  it('splits fixes, lines, AI, pull requests and reviews and drops empty parts', () => {
+  it('splits lines, AI, pull requests and reviews and drops empty parts', () => {
     const cards = buildCards(makePayload({
       pullRequests: { opened: 10, merged: 10, mergedShare: 1, medianHoursToMerge: 2 },
       reviews: { total: 12, approvals: 7, changesRequested: 2, reviewedPullRequests: 9 },
@@ -299,7 +362,6 @@ describe('buildCards', () => {
       const visual = card(cards, id).visual;
       return visual?.kind === 'split' ? visual.parts : null;
     };
-    expect(parts('fixes')).toEqual([{ label: 'Fixes', value: 30 }, { label: 'Features', value: 20 }]);
     expect(parts('lines')).toEqual([{ label: 'Added', value: 50000 }, { label: 'Deleted', value: 2000 }]);
     expect(parts('ai')).toEqual([{ label: 'With AI', value: 10 }, { label: 'Without', value: 1224 }]);
     expect(parts('prs')).toEqual([{ label: 'Merged', value: 10 }]);
@@ -319,7 +381,10 @@ describe('buildCards', () => {
 
 describe('buildCards with commentary written by Ollama', () => {
   const SECRET = 'SECRET-REPO';
-  const ALL_IDS = ['intro', 'calendar', 'repos', 'hour', 'streak', 'file', 'fixes', 'words', 'friday', 'lines', 'ai', 'summary'] as const;
+  const ALL_IDS = [
+    'intro', 'calendar', 'repos', 'hour', 'rhythm', 'streak', 'file', 'languages', 'types', 'words', 'friday', 'lines', 'ai',
+    'summary',
+  ] as const;
 
   function ollamaPayload(): WrappedPayload {
     const base = makePayload();

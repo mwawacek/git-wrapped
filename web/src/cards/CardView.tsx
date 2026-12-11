@@ -11,9 +11,11 @@ const PALETTES: Record<CardId, CardPalette> = {
   calendar: { bg: '#10241A', fg: '#7CF29C' },
   repos: { bg: '#FF5B35', fg: '#200A3D' },
   hour: { bg: '#0C2340', fg: '#8FE9FF' },
+  rhythm: { bg: '#C9F0FF', fg: '#06304A' },
   streak: { bg: '#FFC233', fg: '#3B0A2E' },
   file: { bg: '#E4DEFF', fg: '#2A1A99' },
-  fixes: { bg: '#D3163A', fg: '#FFEFE3' },
+  languages: { bg: '#14213D', fg: '#FCA311' },
+  types: { bg: '#D3163A', fg: '#FFEFE3' },
   words: { bg: '#A8EE88', fg: '#10351E' },
   friday: { bg: '#FF77B0', fg: '#2A0638' },
   lines: { bg: '#00A37A', fg: '#031F17' },
@@ -202,6 +204,42 @@ function MonthCalendars({ year, days }: { year: number; days: number[] }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** Weekdays from Monday, as indexes into the Sunday-first histogram. */
+const WEEK_ROWS = [
+  { day: 1, label: 'Mon' }, { day: 2, label: 'Tue' }, { day: 3, label: 'Wed' }, { day: 4, label: 'Thu' },
+  { day: 5, label: 'Fri' }, { day: 6, label: 'Sat' }, { day: 0, label: 'Sun' },
+];
+const HOUR_TICKS = [
+  { hour: 0, label: '12 AM' }, { hour: 6, label: '6 AM' }, { hour: 12, label: '12 PM' }, { hour: 18, label: '6 PM' },
+];
+
+/** A week as a grid of weekdays by hours, heat in the card's ink. */
+function WeekHeatmap({ values }: { values: number[] }) {
+  const max = Math.max(0, ...values);
+  return (
+    <div className="week" aria-hidden="true">
+      {WEEK_ROWS.map(({ day, label }, row) => (
+        <div key={label} className="week-row">
+          <span className="week-label">{label}</span>
+          {Array.from({ length: 24 }, (_, hour) => (
+            <span
+              key={hour}
+              className={`day l${heatLevel(values[day * 24 + hour] ?? 0, max)}`}
+              style={{ '--week': row * 3 + hour * 0.5 } as CSSProperties}
+            />
+          ))}
+        </div>
+      ))}
+      <div className="week-row week-ticks">
+        <span className="week-label" />
+        {HOUR_TICKS.map(({ hour, label }) => (
+          <span key={label} style={{ gridColumn: `${hour + 2} / span 6` }}>{label}</span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -403,6 +441,12 @@ export const CardView = forwardRef<HTMLElement, CardViewProps>(function CardView
         {visual?.kind === 'calendar' && (
           <motion.div variants={rise} custom={0.4}>
             <MonthCalendars year={visual.year} days={visual.days} />
+          </motion.div>
+        )}
+
+        {visual?.kind === 'week' && (
+          <motion.div variants={rise} custom={0.4}>
+            <WeekHeatmap values={visual.values} />
           </motion.div>
         )}
 

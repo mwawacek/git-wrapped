@@ -75,8 +75,14 @@ One card per finding, each with its own chart:
 - Your year as a calendar of days, with the busiest month and day.
 - Your repositories, split by share of commits.
 - Your busiest hour and weekday, as a day of bars.
+- Your typical day, from the first commit to the last, with a heatmap of your week and the weeks you were active.
 - Your longest streak and your longest break.
-- Your most-changed file, fixes against features, favorite words and mood, Friday-evening commits, lines added and deleted, pull requests, reviews and commits with AI help, each where the data exists.
+- Your main languages, by lines changed.
+- Your commit types (features, fixes, refactors, docs, tests, chores and more), from Conventional Commits prefixes.
+- Lines added and deleted, with the size of a typical and of your largest commit.
+- Your most-changed file, favorite words and mood, Friday-evening commits, pull requests, reviews and commits with AI help.
+
+Cards whose data is missing are left out.
 
 The summary card at the end is the one to share: your archetype, the numbers behind it, other archetypes your year also fits, six key numbers, the year as a strip of days, and the roast. It never shows names.
 
@@ -86,8 +92,9 @@ The summary card at the end is the one to share: your archetype, the numbers beh
 | --- | --- | --- |
 | Commits that count | Commits on default branches, whose email is linked to your GitHub account | Commits on all branches, whose email is detected as yours |
 | Commit times | Stored in UTC by GitHub, converted to this machine's time zone or `--timezone` | The time of the commit itself |
-| Most-changed file | Not available | Shown |
-| Calendar, busiest day, longest break | Shown, by the commit date in your time zone | Shown, by the commit's own date |
+| Most-changed file, languages | Not available | Shown |
+| Calendar, typical day, busiest day, longest break | Shown, by the commit time in your time zone | Shown, by the commit's own time |
+| Commit sizes | Large commits whose line lookup was skipped or failed are left out | All commits |
 | Pull request and review cards | Shown. Reviews of your own pull requests do not count | Not available |
 | Line counts | Lockfiles and generated files are filtered only for commits with more than 2,000 changed lines, at most 100 such lookups per run. Large commits whose lookup is skipped, fails or is cut short by GitHub are left out of the line counts. Smaller commits count unfiltered | Lockfiles and generated files are always filtered |
 

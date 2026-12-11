@@ -1,6 +1,7 @@
-import type { Commit, WrappedStats } from '../shared/types.js';
+import type { Commit, CommitType, WrappedStats } from '../shared/types.js';
 import { isCountedFile } from './file-filter.js';
-import { classifyMessage, detectMood, isAiAssisted, topWords } from './messages.js';
+import { languageOf } from './languages.js';
+import { classifyMessage, commitType, detectMood, isAiAssisted, topWords } from './messages.js';
 
 const DAY_MS = 86_400_000;
 
@@ -58,6 +59,29 @@ function longestBreak(dates: Set<string>): WrappedStats['longestBreak'] {
   };
 }
 
+/** Median of a non-empty list, the mean of the two middle values for an even length, rounded. */
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return Math.round(sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2);
+}
+
+const MIN_DAYS_FOR_TYPICAL_DAY = 5;
+const SMALL_COMMIT_LINES = 10;
+const LARGE_COMMIT_LINES = 500;
+const MAX_LANGUAGES = 5;
+
+function commitSize(sizes: number[]): WrappedStats['commitSize'] {
+  if (sizes.length === 0) return null;
+  return {
+    median: median(sizes),
+    small: sizes.filter((n) => n <= SMALL_COMMIT_LINES).length,
+    large: sizes.filter((n) => n > LARGE_COMMIT_LINES).length,
+    measured: sizes.length,
+    largest: Math.max(...sizes),
+  };
+}
+
 function daysInYear(year: number): number {
   return (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / DAY_MS;
 }
@@ -73,6 +97,16 @@ export function computeStats(commits: Commit[], year: number): WrappedStats {
   const dailyCommits = new Array<number>(daysInYear(year)).fill(0);
   const monthHistogram = new Array<number>(12).fill(0);
   const firstDay = Date.UTC(year, 0, 1) / DAY_MS;
+  const weekHourHistogram = new Array<number>(7 * 24).fill(0);
+  const yearOffset = new Date(Date.UTC(year, 0, 1)).getUTCDay();
+  const activeWeeks = new Set<number>();
+  const dayMinutes = new Map<string, { first: number; last: number }>();
+  const commitTypes: Record<CommitType, number> = {
+    feat: 0, fix: 0, refactor: 0, perf: 0, docs: 0, test: 0, chore: 0, other: 0,
+  };
+  const sizes: number[] = [];
+  const languageLines = new Map<string, number>();
+  let languageTotal = 0;
   const repoCommits = new Map<string, number>();
   const fileChanges = new Map<string, { path: string; changes: number }>();
   let lateNightCommits = 0;
@@ -88,13 +122,23 @@ export function computeStats(commits: Commit[], year: number): WrappedStats {
     const local = commit.authorDate.slice(0, 19);
     const date = local.slice(0, 10);
     const hour = Number(local.slice(11, 13));
+    const minute = hour * 60 + Number(local.slice(14, 16));
     const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+    weekHourHistogram[weekday * 24 + hour]!++;
+    const day = dayMinutes.get(date);
+    if (day) {
+      day.first = Math.min(day.first, minute);
+      day.last = Math.max(day.last, minute);
+    } else {
+      dayMinutes.set(date, { first: minute, last: minute });
+    }
 
     dates.add(date);
     const dayOfYear = dayNumber(date) - firstDay;
     if (dayOfYear >= 0 && dayOfYear < dailyCommits.length) {
       dailyCommits[dayOfYear]!++;
       monthHistogram[Number(date.slice(5, 7)) - 1]!++;
+      activeWeeks.add(Math.floor((yearOffset + dayOfYear) / 7));
     }
     hourHistogram[hour]!++;
     weekdayHistogram[weekday]!++;
@@ -107,8 +151,10 @@ export function computeStats(commits: Commit[], year: number): WrappedStats {
     const kind = classifyMessage(commit.subject);
     if (kind === 'fix') fixCount++;
     else if (kind === 'feat') featCount++;
+    commitTypes[commitType(commit.subject)]++;
     if (isAiAssisted(commit.body)) aiCommits++;
 
+    let size = (commit.lineTotals?.added ?? 0) + (commit.lineTotals?.deleted ?? 0);
     linesAdded += commit.lineTotals?.added ?? 0;
     linesDeleted += commit.lineTotals?.deleted ?? 0;
     const touched = new Set<string>();
@@ -116,8 +162,13 @@ export function computeStats(commits: Commit[], year: number): WrappedStats {
       if (!isCountedFile(file.path)) continue;
       linesAdded += file.added;
       linesDeleted += file.deleted;
+      size += file.added + file.deleted;
+      languageTotal += file.added + file.deleted;
+      const language = languageOf(file.path);
+      if (language) languageLines.set(language, (languageLines.get(language) ?? 0) + file.added + file.deleted);
       touched.add(file.path);
     }
+    if (size > 0) sizes.push(size);
     for (const path of touched) {
       const key = `${commit.repo}\0${path}`;
       const entry = fileChanges.get(key) ?? { path, changes: 0 };
@@ -150,6 +201,15 @@ export function computeStats(commits: Commit[], year: number): WrappedStats {
 
   const subjects = commits.map((c) => c.subject);
   const total = commits.length;
+  const days = [...dayMinutes.values()];
+  const typicalDay = days.length >= MIN_DAYS_FOR_TYPICAL_DAY
+    ? { start: median(days.map((d) => d.first)), end: median(days.map((d) => d.last)) }
+    : null;
+  const languages = [...languageLines]
+    .map(([name, lines]) => ({ name, lines }))
+    .filter((entry) => entry.lines > 0)
+    .sort((a, b) => b.lines - a.lines || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .slice(0, MAX_LANGUAGES);
 
   return {
     totalCommits: total,
@@ -168,6 +228,14 @@ export function computeStats(commits: Commit[], year: number): WrappedStats {
     dailyCommits,
     monthHistogram,
     busiestDay,
+    weekHourHistogram,
+    typicalDay,
+    activeWeeks: activeWeeks.size,
+    yearWeeks: Math.ceil((yearOffset + dailyCommits.length) / 7),
+    commitTypes,
+    commitSize: commitSize(sizes),
+    languages,
+    languageLines: languageTotal,
     topFile,
     fixCount,
     featCount,

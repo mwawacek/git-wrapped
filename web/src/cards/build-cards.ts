@@ -1,4 +1,5 @@
 import { ARCHETYPE_TITLES, archetypeReason, matchingArchetypes } from '../../../src/commentary/rules.js';
+import { COMMIT_TYPE_LABELS, COMMIT_TYPE_NOUNS, formatMinute, rankedCommitTypes } from '../../../src/shared/format.js';
 import type {
   ArchetypeId, CardId, Commentary, Mood, PullRequestStats, ReviewStats, WrappedPayload, WrappedStats,
 } from '../../../src/shared/types.js';
@@ -20,6 +21,7 @@ export interface SplitPart {
 export type CardVisual =
   | { kind: 'hours'; values: number[] }                    // commits per hour of the day, length 24
   | { kind: 'calendar'; year: number; days: number[] }     // commits per day of the year
+  | { kind: 'week'; values: number[] }                     // commits per weekday and hour, index = weekday * 24 + hour
   | { kind: 'split'; parts: SplitPart[] };                 // one bar, split by share
 
 export interface SummaryTile {
@@ -200,11 +202,50 @@ function file(top: NonNullable<WrappedStats['topFile']>): CardContent {
   };
 }
 
-function fixes(s: WrappedStats): CardContent {
+const MAX_SPLIT_PARTS = 4;
+
+function types(s: WrappedStats, ranked: ReturnType<typeof rankedCommitTypes>): CardContent {
+  const [top, ...rest] = ranked;
+  const noun = (type: (typeof ranked)[number]['type'], n: number) =>
+    plural(n, COMMIT_TYPE_NOUNS[type].one, COMMIT_TYPE_NOUNS[type].many);
+  let caption = 'Your most common kind of commit';
+  const runnersUp = rest.slice(0, 2).map((entry) => noun(entry.type, entry.count));
+  caption += runnersUp.length > 0 ? `, ahead of ${listOf(runnersUp)}.` : '.';
+  if (s.commitTypes.other > 0) caption += ` ${formatPercent(s.commitTypes.other / s.totalCommits)} of your commits named no type.`;
+  const shown = ranked.slice(0, MAX_SPLIT_PARTS - 1);
+  const others = ranked.slice(MAX_SPLIT_PARTS - 1).reduce((sum, entry) => sum + entry.count, 0);
   return {
-    headline: plural(s.fixCount, 'fix', 'fixes'),
-    caption: `Up against ${plural(s.featCount, 'feature')}.`,
-    visual: split([{ label: 'Fixes', value: s.fixCount }, { label: 'Features', value: s.featCount }]),
+    headline: noun(top!.type, top!.count),
+    caption,
+    visual: split([
+      ...shown.map((entry) => ({ label: COMMIT_TYPE_LABELS[entry.type], value: entry.count })),
+      { label: 'Other types', value: others },
+    ]),
+  };
+}
+
+function rhythm(s: WrappedStats, day: NonNullable<WrappedStats['typicalDay']>): CardContent {
+  return {
+    headline: `${formatMinute(day.start)} to ${formatMinute(day.end)}`,
+    caption:
+      `Your typical day, from the first commit to the last. ` +
+      `You committed in ${fmt(s.activeWeeks)} of the ${fmt(s.yearWeeks)} weeks of the year.`,
+    visual: { kind: 'week', values: [...s.weekHourHistogram] },
+  };
+}
+
+function languages(s: WrappedStats): CardContent {
+  const [top, ...rest] = s.languages;
+  let caption = `Your main language, with ${formatPercent(top!.lines / s.languageLines)} of the lines you changed.`;
+  if (rest.length > 0) {
+    caption += ` Then ${listOf(rest.slice(0, 2).map((l) => `${l.name} (${formatPercent(l.lines / s.languageLines)})`))}.`;
+  }
+  const shown = s.languages.slice(0, MAX_SPLIT_PARTS - 1);
+  const others = s.languageLines - shown.reduce((sum, l) => sum + l.lines, 0);
+  return {
+    headline: top!.name,
+    caption,
+    visual: split([...shown.map((l) => ({ label: l.name, value: l.lines })), { label: 'Other', value: others }]),
   };
 }
 
@@ -233,7 +274,9 @@ function friday(s: WrappedStats): CardContent {
 function lines(s: WrappedStats): CardContent {
   return {
     headline: `+${fmt(s.linesAdded)}`,
-    caption: `Lines added, and ${fmt(s.linesDeleted)} deleted. Net ${signed(s.linesAdded - s.linesDeleted)}.`,
+    caption:
+      `Lines added, and ${fmt(s.linesDeleted)} deleted. Net ${signed(s.linesAdded - s.linesDeleted)}.` +
+      (s.commitSize ? ` A typical commit changed ${plural(s.commitSize.median, 'line')}, the largest ${fmt(s.commitSize.largest)}.` : ''),
     ...(s.linesAdded + s.linesDeleted > 0
       ? { visual: split([{ label: 'Added', value: s.linesAdded }, { label: 'Deleted', value: s.linesDeleted }]) }
       : {}),
@@ -297,8 +340,10 @@ function summaryTiles(s: WrappedStats): SummaryTile[] {
     { value: short(s.totalCommits), label: s.totalCommits === 1 ? 'commit' : 'commits' },
     { value: short(s.activeDays), label: s.activeDays === 1 ? 'active day' : 'active days' },
     { value: short(s.longestStreak?.days ?? 0), label: 'day streak' },
-    { value: formatHour(s.peakHour), label: 'peak hour' },
-    { value: short(s.repoCount), label: s.repoCount === 1 ? 'repo' : 'repos' },
+    { value: `${s.activeWeeks}/${s.yearWeeks}`, label: 'weeks active' },
+    s.typicalDay
+      ? { value: formatMinute(s.typicalDay.start), label: 'usual start' }
+      : { value: formatHour(s.peakHour), label: 'peak hour' },
   ];
   const pr = s.pullRequests;
   if (pr && pr.opened > 0) tiles.push({ value: short(pr.merged), label: pr.merged === 1 ? 'PR merged' : 'PRs merged' });
@@ -330,14 +375,17 @@ export function buildCards(payload: WrappedPayload): CardModel[] {
   // Commentary that may name things is shown only once names are revealed.
   const hidden = payload.maskedCommentary ? payload.commentary : null;
   const commentary = payload.maskedCommentary ?? payload.commentary;
+  const ranked = rankedCommitTypes(s);
   const contents: [CardId, CardContent | null][] = [
     ['intro', intro(s, year, payload.source)],
     ['calendar', s.busiestDay ? calendar(s, year, s.busiestDay) : null],
     ['repos', repos(s)],
     ['hour', hour(s)],
+    ['rhythm', s.typicalDay ? rhythm(s, s.typicalDay) : null],
     ['streak', s.longestStreak && s.longestStreak.days >= 2 ? streak(s.longestStreak, s.longestBreak) : null],
     ['file', s.topFile ? file(s.topFile) : null],
-    ['fixes', s.fixCount + s.featCount > 0 ? fixes(s) : null],
+    ['languages', s.languages.length > 0 && s.languageLines > 0 ? languages(s) : null],
+    ['types', ranked.length > 0 ? types(s, ranked) : null],
     ['words', s.topWords.length > 0 ? words(s.topWords, s.mood) : null],
     ['friday', s.fridayEveningCommits > 0 ? friday(s) : null],
     ['lines', lines(s)],

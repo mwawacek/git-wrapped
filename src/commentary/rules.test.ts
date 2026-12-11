@@ -3,8 +3,8 @@ import type { CardId, WrappedStats } from '../shared/types.js';
 import { ARCHETYPE_TITLES, archetypeReason, matchingArchetypes, pickArchetype, rulesCommentary } from './rules.js';
 
 const CARD_IDS: CardId[] = [
-  'intro', 'calendar', 'repos', 'hour', 'streak', 'file', 'fixes', 'words',
-  'friday', 'lines', 'ai',
+  'intro', 'calendar', 'repos', 'hour', 'rhythm', 'streak', 'file', 'languages', 'types',
+  'words', 'friday', 'lines', 'ai',
 ];
 
 function makeStats(overrides: Partial<WrappedStats> = {}): WrappedStats {
@@ -25,6 +25,14 @@ function makeStats(overrides: Partial<WrappedStats> = {}): WrappedStats {
     dailyCommits: Array.from({ length: 365 }, (_, i) => i % 3),
     monthHistogram: [10, 20, 30, 5, 5, 5, 5, 5, 5, 10, 10, 10],
     busiestDay: { date: '2026-03-12', commits: 9 },
+    weekHourHistogram: Array.from({ length: 168 }, (_, i) => i % 24),
+    typicalDay: { start: 580, end: 1100 },
+    activeWeeks: 40,
+    yearWeeks: 53,
+    commitTypes: { feat: 20, fix: 30, refactor: 12, perf: 2, docs: 5, test: 4, chore: 9, other: 38 },
+    commitSize: { median: 42, small: 30, large: 6, measured: 110, largest: 1800 },
+    languages: [{ name: 'TypeScript', lines: 4200 }, { name: 'CSS', lines: 900 }, { name: 'Markdown', lines: 400 }],
+    languageLines: 6000,
     topFile: { path: 'src/secret/file.ts', changes: 42 },
     fixCount: 5,
     featCount: 50,
@@ -175,6 +183,24 @@ describe('rulesCommentary', () => {
   it('names the share of active days and the peak month on the calendar card', () => {
     expect(rulesCommentary(makeStats()).cardLines.calendar).toBe('You committed on 120 days out of 365. March was the peak.');
     expect(rulesCommentary(makeStats({ busiestDay: null })).cardLines.calendar).toBe('A quiet calendar this year.');
+  });
+
+  it('describes the typical day, the leading commit type and the main language', () => {
+    const c = rulesCommentary(makeStats());
+    expect(c.cardLines.rhythm).toBe('A typical day ran from 9:40 AM to 6:20 PM, in 40 of 53 weeks.');
+    expect(c.cardLines.types).toBe('30 fixes made up the biggest share of your typed commits.');
+    expect(c.cardLines.languages).toBe('TypeScript took 70% of the lines you changed.');
+  });
+
+  it('has fallbacks for no typical day and no typed commits, and no language line without languages', () => {
+    const c = rulesCommentary(makeStats({
+      typicalDay: null,
+      languages: [],
+      commitTypes: { feat: 0, fix: 0, refactor: 0, perf: 0, docs: 0, test: 0, chore: 0, other: 9 },
+    }));
+    expect(c.cardLines.rhythm).toBe('Too few days to call any of them typical.');
+    expect(c.cardLines.types).toBe('Your commit messages skipped the type prefixes. Bold.');
+    expect(c.cardLines.languages).toBeUndefined();
   });
 
   it('phrases the AI card as a lower bound', () => {

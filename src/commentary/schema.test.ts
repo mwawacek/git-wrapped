@@ -53,6 +53,12 @@ describe('parseCommentary', () => {
     );
   });
 
+  it('asks for the rhythm, languages and types lines instead of fixes', () => {
+    const required = COMMENTARY_JSON_SCHEMA.properties.cardLines.required;
+    expect(required).toEqual(expect.arrayContaining(['rhythm', 'languages', 'types']));
+    expect(required).not.toContain('fixes');
+  });
+
   it('keeps the calendar line', () => {
     const result = parseCommentary(JSON.stringify({ ...valid, cardLines: { calendar: 'March was busy.' } }), 'codex');
     expect(result?.cardLines).toEqual({ calendar: 'March was busy.' });

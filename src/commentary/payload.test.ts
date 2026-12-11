@@ -18,16 +18,32 @@ describe('buildCloudPayload', () => {
     }
   });
 
-  it('only has mood as a string value and carries the numeric fields', () => {
+  it('only has mood and the language category as strings and carries the numeric fields', () => {
     const payload = buildCloudPayload(makeStats(), 2026);
     const strings = Object.entries(payload).filter(([, v]) => typeof v === 'string');
-    expect(strings).toEqual([['mood', 'frustrated']]);
+    expect(Object.fromEntries(strings)).toEqual({ mood: 'frustrated', topLanguage: 'TypeScript' });
+    expect(payload).toMatchObject({
+      activeWeeks: 40, yearWeeks: 53, typicalDayStartMinute: 580, typicalDayEndMinute: 1100,
+      commitTypeFeat: 20, commitTypeFix: 30, commitTypeRefactor: 12, commitTypePerf: 2,
+      commitTypeDocs: 5, commitTypeTest: 4, commitTypeChore: 9, commitTypeOther: 38,
+      medianCommitLines: 42, smallCommits: 30, largeCommits: 6, largestCommitLines: 1800,
+      topLanguageShare: 0.7,
+    });
+    expect(payload).not.toHaveProperty('weekHourHistogram');
+    expect(payload).not.toHaveProperty('languages');
     expect(payload).toMatchObject({
       year: 2026, totalCommits: 120, peakHour: 23, fixRatio: 0.6, aiShare: 0.08,
       longestStreakDays: 8, topFileChanges: 321, repoCount: 3, topRepoCommits: [70, 30],
       longestBreakDays: 12, busiestDayCommits: 9, monthHistogram: [10, 20, 30, 5, 5, 5, 5, 5, 5, 10, 10, 10],
     });
     expect(payload).not.toHaveProperty('dailyCommits');
+  });
+
+  it('leaves out the typical day, commit size and language when they are missing', () => {
+    const payload = buildCloudPayload({ ...makeStats(), typicalDay: null, commitSize: null, languages: [], languageLines: 0 }, 2026);
+    for (const key of ['typicalDayStartMinute', 'typicalDayEndMinute', 'medianCommitLines', 'topLanguage', 'topLanguageShare']) {
+      expect(payload).not.toHaveProperty(key);
+    }
   });
 
   it('falls back to 0 without a streak or top file', () => {

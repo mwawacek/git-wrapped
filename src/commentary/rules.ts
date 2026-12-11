@@ -1,3 +1,4 @@
+import { COMMIT_TYPE_NOUNS, formatMinute, rankedCommitTypes } from '../shared/format.js';
 import type { ArchetypeId, CardId, Commentary, WrappedStats } from '../shared/types.js';
 
 export const ARCHETYPE_TITLES: Record<ArchetypeId, string> = {
@@ -116,6 +117,8 @@ function cardLines(stats: WrappedStats): Partial<Record<CardId, string>> {
   const streakDays = stats.longestStreak?.days ?? 0;
   const net = stats.linesAdded - stats.linesDeleted;
   const hasCommits = stats.totalCommits > 0;
+  const topType = rankedCommitTypes(stats)[0];
+  const topLanguage = stats.languages[0];
 
   return {
     intro: hasCommits
@@ -130,6 +133,9 @@ function cardLines(stats: WrappedStats): Partial<Record<CardId, string>> {
     hour: hasCommits
       ? `Your favorite commit hour was ${formatHour(stats.peakHour)}.`
       : 'No favorite hour yet, since there is nothing to count.',
+    rhythm: stats.typicalDay
+      ? `A typical day ran from ${formatMinute(stats.typicalDay.start)} to ${formatMinute(stats.typicalDay.end)}, in ${fmt(stats.activeWeeks)} of ${fmt(stats.yearWeeks)} weeks.`
+      : 'Too few days to call any of them typical.',
     streak: streakDays >= 2
       ? `Your longest streak ran ${plural(streakDays, 'day')} in a row.`
       : streakDays === 1
@@ -138,9 +144,12 @@ function cardLines(stats: WrappedStats): Partial<Record<CardId, string>> {
     file: stats.topFile
       ? 'One file got far more love than the rest. You know the one.'
       : 'No single file stood out this year.',
-    fixes: stats.fixCount + stats.featCount > 0
-      ? `${plural(stats.fixCount, 'fix', 'fixes')} against ${plural(stats.featCount, 'feature')}.`
-      : 'No clear fixes or features in your commit messages.',
+    types: topType
+      ? `${plural(topType.count, COMMIT_TYPE_NOUNS[topType.type].one, COMMIT_TYPE_NOUNS[topType.type].many)} made up the biggest share of your typed commits.`
+      : 'Your commit messages skipped the type prefixes. Bold.',
+    ...(topLanguage
+      ? { languages: `${topLanguage.name} took ${percent(topLanguage.lines, stats.languageLines)} of the lines you changed.` }
+      : {}),
     words: stats.topWords.length > 0
       ? 'Your commit messages kept repeating a few favorite words.'
       : 'Your commit messages had no repeating favorites.',

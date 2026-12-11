@@ -1,5 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { classifyMessage, detectMood, isAiAssisted, topWords } from './messages.js';
+import { classifyMessage, commitType, detectMood, isAiAssisted, topWords } from './messages.js';
+
+describe('commitType', () => {
+  it.each([
+    ['feat: add login', 'feat'],
+    ['fix(api): handle 404', 'fix'],
+    ['hotfix: patch', 'fix'],
+    ['refactor!: split module', 'refactor'],
+    ['perf: cache lookups', 'perf'],
+    ['docs: update README', 'docs'],
+    ['test: cover parser', 'test'],
+    ['build: bump deps', 'chore'],
+    ['ci: cache npm', 'chore'],
+    ['chore: tidy', 'chore'],
+    ['wip: stuff', 'other'],
+    ['Fix the flaky test', 'fix'],
+    ['Add dark mode', 'feat'],
+    ['Update dependencies', 'other'],
+  ] as const)('%s -> %s', (subject, type) => {
+    expect(commitType(subject)).toBe(type);
+  });
+});
 
 describe('classifyMessage', () => {
   it.each([
