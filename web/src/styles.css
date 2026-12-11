@@ -135,13 +135,26 @@ body {
   line-height: 0.86;
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums lining-nums;
-  overflow-wrap: anywhere;
   /* Room for descenders inside the clipping box. */
   padding-bottom: 0.06em;
 }
 
 .headline-inner {
   display: block;
+}
+
+/* Counting numbers: the invisible final text holds the space, the live text sits on top of it. */
+.counted {
+  display: inline-grid;
+}
+
+.counted-final,
+.counted-live {
+  grid-area: 1 / 1;
+}
+
+.counted-final {
+  visibility: hidden;
 }
 
 .caption {
@@ -370,7 +383,7 @@ body {
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0;
   border-top: 2px solid currentColor;
 }
@@ -692,8 +705,4 @@ body {
   --gap: 0.35cqw;
 }
 
-/* Hour card export: "10 AM" stays on one line so the bars still fit. */
-.export-stage .headline[data-single-line] {
-  font-size: 30cqw !important;
-  white-space: nowrap;
-}
+

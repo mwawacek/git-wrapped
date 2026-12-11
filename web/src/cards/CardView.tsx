@@ -1,5 +1,5 @@
 import { animate, motion, useReducedMotion, type Variants } from 'motion/react';
-import { forwardRef, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { CardId } from '../../../src/shared/types.js';
 import { segmentText, type CardModel, type SplitPart, type SummaryModel, type TextSegment } from './build-cards';
 
@@ -32,11 +32,56 @@ export function paletteStyle(id: CardId): CSSProperties {
   return { '--card-bg': bg, '--card-fg': fg } as CSSProperties;
 }
 
-/** Picks a headline size (in container-width units) so the longest word fits on one line. */
-function headlineSize(text: string, minChars = 2, scale = 1): string {
+/**
+ * First guess for the headline size (in container-width units), from the length of the longest word.
+ * The real size comes from measuring: see useFitHeadline.
+ */
+function headlineSize(text: string, minChars = 2, scale = 1): number {
   const longestWord = Math.max(minChars, ...text.split(/\s+/).map((w) => w.length));
-  const size = Math.min(60, 92 / (longestWord * 0.56));
-  return `${(size * scale).toFixed(2)}cqw`;
+  return Math.min(60, 92 / (longestWord * 0.56)) * scale;
+}
+
+/** Each step shrinks the headline by this factor; it never goes below MIN_FIT of the first guess. */
+const FIT_STEP = 0.92;
+const MIN_FIT = 0.3;
+
+/**
+ * Sets the headline to the largest size at or below `size` (cqw) at which no word is wider than the
+ * card and everything on the card fits above the footer. Fonts differ between systems, so only
+ * measuring is reliable. Tile numbers on the summary shrink the same way. Runs again on resize.
+ */
+function useFitHeadline(headlineRef: RefObject<HTMLElement | null>, bodyRef: RefObject<HTMLElement | null>, size: number, text: string): void {
+  useLayoutEffect(() => {
+    const headline = headlineRef.current;
+    const body = bodyRef.current;
+    if (!headline || !body) return;
+    const fit = () => {
+      for (const value of body.querySelectorAll<HTMLElement>('.tile dd')) {
+        value.style.fontSize = '';
+        if (value.scrollWidth > value.clientWidth) {
+          const current = parseFloat(getComputedStyle(value).fontSize);
+          value.style.fontSize = `${(current * value.clientWidth * 0.97) / value.scrollWidth}px`;
+        }
+      }
+      // Overflow at the top of a bottom-aligned column cannot be scrolled to, so compare positions.
+      const first = body.firstElementChild;
+      const tooTall = () => first instanceof HTMLElement && first.offsetTop < body.offsetTop - 1;
+      const tooWide = () => headline.scrollWidth > headline.clientWidth + 1;
+      headline.style.overflowWrap = 'normal';
+      let scale = 1;
+      headline.style.fontSize = `${size.toFixed(2)}cqw`;
+      while ((tooWide() || tooTall()) && scale * FIT_STEP >= MIN_FIT) {
+        scale *= FIT_STEP;
+        headline.style.fontSize = `${(size * scale).toFixed(2)}cqw`;
+      }
+      // A single word too long for any size, such as a long file name, may break.
+      if (tooWide()) headline.style.overflowWrap = 'anywhere';
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [headlineRef, bodyRef, size, text]);
 }
 
 /** The 4:5 export is much shorter than the 9:16 stage, so headlines are set smaller. */
@@ -49,6 +94,20 @@ const numberFormat = new Intl.NumberFormat('en-US');
 function countedText(text: string, progress: number): string {
   if (progress >= 1) return text;
   return text.replace(NUMBER, (match) => numberFormat.format(Math.round(Number(match.replaceAll(',', '')) * progress)));
+}
+
+/**
+ * Text whose numbers count up. An invisible copy of the final text holds the layout, so the size
+ * is measured on the final text and nothing reflows while counting.
+ */
+function Counted({ text, progress }: { text: string; progress: number }) {
+  return (
+    <span className="counted">
+      <span className="visually-hidden">{text}</span>
+      <span className="counted-final" aria-hidden="true">{text}</span>
+      <span className="counted-live" aria-hidden="true">{countedText(text, progress)}</span>
+    </span>
+  );
 }
 
 function useCountUp(enabled: boolean): number {
@@ -210,8 +269,7 @@ function SummaryDetails({ summary, revealed, progress, rise }: {
           <div key={tile.label} className="tile">
             <dt>{tile.label}</dt>
             <dd>
-              <span className="visually-hidden">{tile.value}</span>
-              <span aria-hidden="true">{/^\+?[\d,]+$/.test(tile.value) ? countedText(tile.value, progress) : tile.value}</span>
+              {/^\+?[\d,]+$/.test(tile.value) ? <Counted text={tile.value} progress={progress} /> : tile.value}
             </dd>
           </div>
         ))}
@@ -292,6 +350,10 @@ export const CardView = forwardRef<HTMLElement, CardViewProps>(function CardView
   const headlineScale = isSummary
     ? (exporting ? 0.78 : 0.85)
     : (exporting ? EXPORT_HEADLINE_SCALE : 1) * (isCalendar ? 0.62 : 1);
+  const headlineRef = useRef<HTMLHeadingElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const firstGuess = headlineSize(displayedHeadline, isSummary ? 9 : headlineHasNames ? 5 : 2, headlineScale);
+  useFitHeadline(headlineRef, bodyRef, firstGuess, displayedHeadline);
 
   return (
     <motion.article
@@ -307,14 +369,13 @@ export const CardView = forwardRef<HTMLElement, CardViewProps>(function CardView
       animate="shown"
       exit="gone"
     >
-      <div className={isSummary ? 'card-body summary-body' : isCalendar ? 'card-body calendar-body' : 'card-body'}>
+      <div ref={bodyRef} className={isSummary ? 'card-body summary-body' : isCalendar ? 'card-body calendar-body' : 'card-body'}>
         {card.summary && (
           <motion.p className="kicker" variants={rise} custom={0.2}>
             {`Your ${card.summary.year} in Git`}
           </motion.p>
         )}
-        <h1 className="headline" style={{ fontSize: headlineSize(displayedHeadline, isSummary ? 9 : headlineHasNames ? 5 : 2, headlineScale) }}
-          data-single-line={exporting && card.id === 'hour' ? '' : undefined}>
+        <h1 ref={headlineRef} className="headline">
           <motion.span
             className="headline-inner"
             variants={
@@ -332,10 +393,7 @@ export const CardView = forwardRef<HTMLElement, CardViewProps>(function CardView
             ) : isSummary ? (
               headlineText
             ) : (
-              <>
-                <span className="visually-hidden">{headlineText}</span>
-                <span aria-hidden="true">{countedText(headlineText, progress)}</span>
-              </>
+              <Counted text={headlineText} progress={progress} />
             )}
           </motion.span>
         </h1>
@@ -390,7 +448,8 @@ export const CardView = forwardRef<HTMLElement, CardViewProps>(function CardView
             <span className="card-footer-command">npx @mwawa/git-wrapped</span>
           </>
         ) : (
-          <span>git-wrapped {year}</span>
+          // The summary names the year in its kicker, and the share button needs the room.
+          <span>{isSummary ? 'git-wrapped' : `git-wrapped ${year}`}</span>
         )}
       </footer>
     </motion.article>
